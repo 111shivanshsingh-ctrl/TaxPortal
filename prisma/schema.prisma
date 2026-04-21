@@ -1,0 +1,105 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS - Define status types for tracking
+// ============================================================================
+
+enum TaxFormStatus {
+  DRAFT
+  SUBMITTED
+  FINALIZED
+  REJECTED
+}
+
+enum SubmissionStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum DocumentType {
+  W2
+  FORM_1099
+  RECEIPT
+  INVOICE
+  OTHER
+}
+
+// ============================================================================
+// MODELS - Define your data structure
+// ============================================================================
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  password  String   // Must be hashed in auth logic
+  name      String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  taxForms    TaxForm[]
+  documents   Document[]
+
+  @@index([email])
+}
+
+model TaxForm {
+  id        String   @id @default(cuid())
+  userId    String
+  taxYear   Int
+  status    TaxFormStatus @default(DRAFT)
+  formData  String?  // JSON string storing personalInfo, incomeSources, deductions
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  documents   Document[]
+  submission  Submission?
+
+  @@index([userId])
+  @@index([taxYear])
+}
+
+model Document {
+  id        String   @id @default(cuid())
+  userId    String
+  taxFormId String?
+  fileName  String
+  fileUrl   String
+  docType   DocumentType @default(OTHER)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  taxForm TaxForm? @relation(fields: [taxFormId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([taxFormId])
+}
+
+model Submission {
+  id        String   @id @default(cuid())
+  taxFormId String   @unique
+  status    SubmissionStatus @default(PENDING)
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  taxForm TaxForm @relation(fields: [taxFormId], references: [id], onDelete: Cascade)
+
+  @@index([taxFormId])
+}
